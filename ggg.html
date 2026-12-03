@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Screener-Style Mobile & Desktop UI</title>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-base-200/40 text-base-content min-h-screen">
+
+  <main class="max-w-4xl mx-auto p-3 sm:p-6 space-y-5">
+
+    <!-- ส่วนที่ 1: ตารางงบการเงิน (เลื่อนแนวนอนได้โดยคอลัมน์ชื่อไม่เลื่อนตาม) -->
+    <section class="bg-base-100 border border-base-300 rounded-xl p-3 sm:p-5 space-y-2">
+      <div class="flex justify-between items-center">
+        <h2 class="font-bold text-sm sm:text-base">งบการเงินรายไตรมาส (แตะชื่อรายการเพื่อใส่สูตร)</h2>
+        <span class="text-[11px] text-base-content/60">เลื่อนซ้าย-ขวาได้ ↔</span>
+      </div>
+
+      <!-- overflow-x-auto ทำให้เลื่อนแนวนอนได้เฉพาะตาราง ไม่ดันทั้งหน้าจอมือถือ -->
+      <div class="overflow-x-auto border border-base-200 rounded-lg">
+        <!-- table-xs = ขนาดตัวอักษรพอดีมือถือ / table-pin-cols = ตรึงคอลัมน์ <th> ให้อยู่กับที่ -->
+        <table class="table table-xs table-pin-cols w-full">
+          <thead>
+            <tr class="bg-base-200/70 text-base-content/80">
+              <th class="bg-base-200 min-w-[150px] sm:min-w-[220px]">รายการ (Line Item)</th>
+              <td class="text-center">งวด</td>
+              <td class="text-right font-mono">Q1 '26</td>
+              <td class="text-right font-mono">Q2 '26</td>
+              <td class="text-right font-mono">Q3 '26</td>
+              <td class="text-right font-mono">Q4 '26</td>
+              <td class="text-right font-mono font-bold">TTM</td>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-base-200">
+            <!-- ใช้ <th> ในคอลัมน์แรก เพื่อให้ table-pin-cols ล็อกคอลัมน์นี้ไว้ตอนเลื่อน -->
+            <tr onclick="addVar('Revenue_3M')" class="hover:bg-primary/10 cursor-pointer">
+              <th class="bg-base-100 font-medium text-primary whitespace-nowrap">
+                + รายได้รวม (Sales)
+              </th>
+              <td class="text-center"><span class="badge badge-ghost badge-xs">3M</span></td>
+              <td class="text-right font-mono tabular-nums">90,753</td>
+              <td class="text-right font-mono tabular-nums">85,777</td>
+              <td class="text-right font-mono tabular-nums">94,930</td>
+              <td class="text-right font-mono tabular-nums">124,300</td>
+              <td class="text-right font-mono tabular-nums font-semibold">395,760</td>
+            </tr>
+
+            <tr onclick="addVar('OperatingProfit_3M')" class="hover:bg-primary/10 cursor-pointer">
+              <th class="bg-base-100 font-medium text-primary whitespace-nowrap">
+                + กำไรจากการดำเนินงาน
+              </th>
+              <td class="text-center"><span class="badge badge-ghost badge-xs">3M</span></td>
+              <td class="text-right font-mono tabular-nums">27,900</td>
+              <td class="text-right font-mono tabular-nums">25,352</td>
+              <td class="text-right font-mono tabular-nums">29,591</td>
+              <td class="text-right font-mono tabular-nums">42,832</td>
+              <td class="text-right font-mono tabular-nums font-semibold">125,675</td>
+            </tr>
+
+            <tr onclick="addVar('NetIncome_3M')" class="hover:bg-primary/10 cursor-pointer">
+              <th class="bg-base-100 font-medium text-primary whitespace-nowrap">
+                + กำไรสุทธิ (Net Profit)
+              </th>
+              <td class="text-center"><span class="badge badge-ghost badge-xs">3M</span></td>
+              <td class="text-right font-mono tabular-nums">23,636</td>
+              <td class="text-right font-mono tabular-nums">21,448</td>
+              <td class="text-right font-mono tabular-nums">14,736</td>
+              <td class="text-right font-mono tabular-nums">36,330</td>
+              <td class="text-right font-mono tabular-nums font-semibold">96,150</td>
+            </tr>
+
+            <tr onclick="addVar('OperatingCashFlow_YTD')" class="hover:bg-primary/10 cursor-pointer">
+              <th class="bg-base-100 font-medium text-primary whitespace-nowrap">
+                + กระแสเงินสดดำเนินงาน
+              </th>
+              <td class="text-center"><span class="badge badge-warning badge-outline badge-xs">YTD</span></td>
+              <td class="text-right font-mono tabular-nums">39,895</td>
+              <td class="text-right font-mono tabular-nums">62,585</td>
+              <td class="text-right font-mono tabular-nums">91,443</td>
+              <td class="text-right font-mono tabular-nums">118,254</td>
+              <td class="text-right font-mono tabular-nums font-semibold">118,254</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ส่วนที่ 2: กล่องสร้างสูตร + คู่มือวิธีเขียนสูตรด้านล่าง (สไตล์ Screener.in) -->
+    <section class="bg-base-100 border border-base-300 rounded-xl p-3 sm:p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <h2 class="font-bold text-sm sm:text-base">สร้างสูตรคำนวณ & แจ้งเตือนงบออก</h2>
+        <button onclick="document.getElementById('queryBox').value=''" class="btn btn-ghost btn-xs text-error">ล้าง</button>
+      </div>
+
+      <textarea
+        id="queryBox"
+        rows="3"
+        class="textarea textarea-bordered w-full font-mono text-xs sm:text-sm bg-base-200/30"
+        placeholder="แตะชื่อรายการในตารางด้านบน หรือพิมพ์สูตร เช่น (OperatingProfit_3M / Revenue_3M) * 100 > 25"
+      ></textarea>
+
+      <!-- ปุ่มเครื่องหมายกดง่ายบนมือถือ -->
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div class="join">
+          <button onclick="addVar(' + ')" class="btn btn-xs join-item font-mono">+</button>
+          <button onclick="addVar(' - ')" class="btn btn-xs join-item font-mono">-</button>
+          <button onclick="addVar(' * ')" class="btn btn-xs join-item font-mono">*</button>
+          <button onclick="addVar(' / ')" class="btn btn-xs join-item font-mono">/</button>
+          <button onclick="addVar('(')" class="btn btn-xs join-item font-mono">(</button>
+          <button onclick="addVar(')')" class="btn btn-xs join-item font-mono">)</button>
+          <button onclick="addVar(' > ')" class="btn btn-xs join-item font-mono">&gt;</button>
+          <button onclick="addVar(' AND ')" class="btn btn-xs join-item font-mono">AND</button>
+        </div>
+
+        <button class="btn btn-primary btn-xs sm:btn-sm">บันทึกสูตร & ตั้งแจ้งเตือน</button>
+      </div>
+
+      <!-- ส่วนอธิบายวิธีการสร้างสูตรด้านล่างแบบ Screener.in -->
+      <div class="pt-3 border-t border-base-200 text-xs space-y-2 text-base-content/80">
+        <p class="font-semibold text-base-content">ตัวอย่างการเขียนสูตร (คลิกเพื่อลองใส่ในช่อง):</p>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            onclick="document.getElementById('queryBox').value='(NetIncome_3M / Revenue_3M) * 100 > 15'"
+            class="badge badge-outline hover:badge-primary cursor-pointer py-2.5 font-mono text-[11px]"
+          >
+            Net Margin &gt; 15%
+          </button>
+          <button
+            onclick="document.getElementById('queryBox').value='(OperatingProfit_3M / Revenue_3M) * 100 > 25 AND NetIncome_3M > 10000'"
+            class="badge badge-outline hover:badge-primary cursor-pointer py-2.5 font-mono text-[11px]"
+          >
+            OPM &gt; 25% และกำไรสุทธิ &gt; 10,000
+          </button>
+        </div>
+        <p class="text-[11px] text-base-content/60">
+          * ระบบจะตรวจสอบตัวแปรทุกตัวเมื่อยื่นงบ 10-Q/10-K ใหม่ หากรายการใดไม่มีในงบ ระบบจะแจ้งเตือนตามจริงโดยไม่แทนค่าเป็น 0
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    function addVar(text) {
+      const box = document.getElementById('queryBox');
+      const start = box.selectionStart;
+      const end = box.selectionEnd;
+      box.value = box.value.slice(0, start) + text + box.value.slice(end);
+      box.focus();
+      box.selectionStart = box.selectionEnd = start + text.length;
+    }
+  </script>
+
+</body>
+</html>
