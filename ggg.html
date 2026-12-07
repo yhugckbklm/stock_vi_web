@@ -151,6 +151,32 @@
       box.focus();
       box.selectionStart = box.selectionEnd = start + text.length;
     }
+    if (typeof addVar === 'function') {
+      async function sendToPython() {
+            const user_formula_1 = document.getElementById('queryBox').value;
+            
+        
+        if (!user_formula_1) {
+            alert("please input your formula  first");
+            return;
+        }
+        resultBox.innerHTML = '<span class="text-emerald-400">getting data</span>';
+        try {
+            const response = await fetch('http://127.0.0.1:8000/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type' : 'application/json'
+                },
+                body: JSON.stringify({ message: user_formula_1})
+            });
+            const data = await response.json();
+            
+
+        }catch (error) {
+            console.error(error);
+        }
+        }    
+    }
   </script>
 
 </body>

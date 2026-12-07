@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinQuery — Auth Modal (DaisyUI + Supabase)</title>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- โหลด Supabase JS SDK สำหรับฝั่งหน้าบ้าน -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-base-200/40 text-base-content min-h-screen font-sans">
+
+  <!-- 1. Navbar มุมขวา: สลับอัตโนมัติตามสถานะล็อกอิน -->
+  <div class="navbar bg-base-100 border-b border-base-300 px-4 sm:px-6 min-h-12">
+    <div class="flex-1 gap-3">
+      <a class="font-bold text-base sm:text-lg tracking-tight text-primary">FinQuery</a>
+      <span class="text-xs text-base-content/60 hidden sm:inline">SEC Filing Formula &amp; Alert</span>
+    </div>
+
+    <!-- ยังไม่ล็อกอิน -->
+    <div id="guest-actions" class="flex-none gap-2">
+      <button type="button" onclick="openAuthModal('login')" class="btn btn-ghost btn-xs">Sign In</button>
+      <button type="button" onclick="openAuthModal('signup')" class="btn btn-primary btn-xs">Sign Up</button>
+    </div>
+
+    <!-- ล็อกอินแล้ว -->
+    <div id="user-actions" class="hidden flex-none items-center gap-2">
+      <span id="user-email-badge" class="badge badge-ghost badge-xs font-mono max-w-[160px] truncate"></span>
+      <button type="button" onclick="handleSignOut()" class="btn btn-outline btn-xs">Sign Out</button>
+    </div>
+  </div>
+
+  <!-- ตัวอย่างปุ่ม Action ในหน้าสกรีนเนอร์ (ถ้ายังไม่ล็อกอินจะเด้ง Modal) -->
+  <main class="max-w-3xl mx-auto p-6">
+    <div class="bg-base-100 border border-base-300 rounded-xl p-5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="font-bold text-base">ทดลองสร้างสูตร &amp; ตั้งแจ้งเตือน</h1>
+        <p class="text-xs text-base-content/60">ทดลองใช้งานได้ก่อน กดบันทึกหรือตั้งแจ้งเตือนระบบจะให้ Sign In / Sign Up</p>
+      </div>
+      <button type="button" onclick="handleSaveFormulaClick()" class="btn btn-primary btn-sm">
+        บันทึกสูตร &amp; แจ้งเตือนเมื่ออัปเดตงบ
+      </button>
+    </div>
+  </main>
+
+  <!-- 2. Modal Sign In / Sign Up แบบ DaisyUI -->
+  <dialog id="auth_modal" class="modal">
+    <div class="modal-box max-w-sm border border-base-300 p-5 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 id="auth-modal-title" class="font-bold text-base">เข้าสู่ระบบเพื่อบันทึกสูตรและแจ้งเตือน</h3>
+        <form method="dialog">
+          <button type="submit" class="btn btn-ghost btn-xs btn-circle">✕</button>
+        </form>
+      </div>
+
+      <!-- แท็บสลับ Sign In / Sign Up -->
+      <div role="tablist" class="tabs tabs-bordered tabs-sm">
+        <button id="tab-login" type="button" role="tab" onclick="switchAuthTab('login')" class="tab tab-active">
+          Sign In
+        </button>
+        <button id="tab-signup" type="button" role="tab" onclick="switchAuthTab('signup')" class="tab">
+          Sign Up
+        </button>
+      </div>
+
+      <!-- ปุ่มเข้าสู่ระบบ / สมัครผ่าน Google -->
+      <button type="button" onclick="signInWithGoogle()" class="btn btn-outline btn-sm w-full gap-2">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.21z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </button>
+
+      <div class="divider text-xs text-base-content/50 my-1">หรือใช้อีเมลและรหัสผ่าน</div>
+
+      <!-- กล่องแสดง Error / Success -->
+      <div id="auth-alert" class="hidden alert text-xs py-2 px-3"></div>
+
+      <!-- ฟอร์ม Sign In / Sign Up -->
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-3">
+        <div class="form-control">
+          <label class="label py-1"><span class="label-text text-xs">Email</span></label>
+          <input
+            id="auth-email"
+            type="email"
+            required
+            placeholder="you@example.com"
+            class="input input-bordered input-sm w-full"
+          />
+        </div>
+
+        <div class="form-control">
+          <label class="label py-1"><span class="label-text text-xs">Password (อย่างน้อย 8 ตัวอักษร)</span></label>
+          <input
+            id="auth-password"
+            type="password"
+            required
+            minlength="8"
+            placeholder="••••••••"
+            class="input input-bordered input-sm w-full"
+          />
+        </div>
+
+        <button id="auth-submit-btn" type="submit" class="btn btn-primary btn-sm w-full">
+          Sign In
+        </button>
+      </form>
+
+      <p class="text-[11px] text-base-content/60 text-center">
+        ระบบจะจดจำการเข้าสู่ระบบไว้ในเบราว์เซอร์ ไม่ต้องล็อกอินซ้ำทุกครั้งที่เปิดเว็บ
+      </p>
+    </div>
+
+    <form method="dialog" class="modal-backdrop">
+      <button type="submit">close</button>
+    </form>
+  </dialog>
+
+  <script>
+    // ใส่ Project URL และ Anon Key ของ Supabase (ห้ามใส่ service_role key ในหน้าบ้าน)
+    const SUPABASE_URL = "https://mmczveoapjucozahhohr.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1tY3p2ZW9hcGp1Y296YWhob2hyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3OTgyODIsImV4cCI6MjA5MTM3NDI4Mn0.ZO6gqxInZEQD9xczdbzFMoWSKEQW8Wy1BoO54b3K0V8";
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const authModal = document.getElementById("auth_modal");
+    const authAlert = document.getElementById("auth-alert");
+
+    let currentMode = "login"; // 'login' | 'signup'
+    let currentUser = null;
+    let pendingActionAfterAuth = null;
+
+    const EMAIL_REGEX = /^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/;
+
+    function showAuthAlert(message, type = "error") {
+      authAlert.textContent = message;
+      authAlert.className = `alert text-xs py-2 px-3 ${type === "error" ? "alert-error" : "alert-success"}`;
+      authAlert.classList.remove("hidden");
+    }
+
+    function hideAuthAlert() {
+      authAlert.classList.add("hidden");
+      authAlert.textContent = "";
+    }
+
+    function openAuthModal(mode = "login") {
+      hideAuthAlert();
+      switchAuthTab(mode);
+      authModal.showModal();
+    }
+
+    function switchAuthTab(mode) {
+      currentMode = mode;
+      hideAuthAlert();
+
+      const isSignup = mode === "signup";
+      document.getElementById("tab-login").classList.toggle("tab-active", !isSignup);
+      document.getElementById("tab-signup").classList.toggle("tab-active", isSignup);
+      document.getElementById("auth-modal-title").textContent = isSignup
+        ? "สมัครสมาชิกเพื่อบันทึกสูตรและตั้งแจ้งเตือน"
+        : "เข้าสู่ระบบเพื่อบันทึกสูตรและแจ้งเตือน";
+      document.getElementById("auth-submit-btn").textContent = isSignup ? "Create Account" : "Sign In";
+    }
+
+    function updateNavbarUI(user) {
+      const guestActions = document.getElementById("guest-actions");
+      const userActions = document.getElementById("user-actions");
+      const emailBadge = document.getElementById("user-email-badge");
+
+      if (user) {
+        emailBadge.textContent = user.email || user.id;
+        guestActions.classList.add("hidden");
+        userActions.classList.remove("hidden");
+        userActions.classList.add("flex");
+      } else {
+        emailBadge.textContent = "";
+        guestActions.classList.remove("hidden");
+        userActions.classList.add("hidden");
+        userActions.classList.remove("flex");
+      }
+    }
+
+    // สมัครหรือเข้าสู่ระบบผ่าน Google OAuth
+    async function signInWithGoogle() {
+      hideAuthAlert();
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: window.location.origin + window.location.pathname
+        }
+      });
+
+      if (error) {
+        showAuthAlert(`เชื่อมต่อ Google ไม่สำเร็จ: ${error.message}`, "error");
+      }
+    }
+
+    // จัดการ Submit ฟอร์ม Email / Password (Sign In & Sign Up)
+    async function handleAuthSubmit(event) {
+      event.preventDefault();
+      hideAuthAlert();
+
+      const u_email = document.getElementById("auth-email").value.trim();
+      const u_password = document.getElementById("auth-password").value;
+
+      if (!EMAIL_REGEX.test(u_email)) {
+        showAuthAlert("รูปแบบอีเมลไม่ถูกต้อง", "error");
+        return;
+      }
+      if (u_password.length < 8) {
+        showAuthAlert("รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร", "error");
+        return;
+      }
+
+      if (currentMode === "signup") {
+        const { data, error } = await supabaseClient.auth.signUp({
+          email: u_email,
+          password: u_password
+        });
+
+        if (error) {
+          showAuthAlert(`สมัครสมาชิกไม่สำเร็จ: ${error.message}`, "error");
+          return;
+        }
+
+        if (data.user) {
+          const { error: insertError } = await supabaseClient.from("users_info").insert({id: data.user.id, email: data.user.email});
+        
+        }
+        
+        if (!data.session) {
+          showAuthAlert("สมัครสำเร็จ! กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชี แล้วค่อยเข้าสู่ระบบ", "success");
+          return;
+        }
+        
+
+        authModal.close();
+      } else {
+        const { error } = await supabaseClient.auth.signInWithPassword({
+          email: u_email,
+          password: u_password   
+        });
+
+        if (error) {
+          showAuthAlert(`เข้าสู่ระบบไม่สำเร็จ: ${error.message}`, "error");
+          return;
+        }
+
+        authModal.close();
+      }
+    }
+
+    async function handleSignOut() {
+      await supabaseClient.auth.signOut();
+    }
+
+    // ตัวอย่างปุ่มที่ต้องล็อกอินก่อนใช้งานจริง
+    function handleSaveFormulaClick() {
+      if (!currentUser) {
+        pendingActionAfterAuth = () => {
+          console.log("ดำเนินการบันทึกสูตรให้ user_id:", currentUser.id);
+        };
+        openAuthModal("signup");
+        return;
+      }
+      console.log("บันทึกสูตรให้ user_id:", currentUser.id);
+    }
+
+    // ฟังสถานะ Session อัตโนมัติ (จำ Session และรับค่ากลับหลังล็อกอิน Google)
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      currentUser = session?.user ?? null;
+      updateNavbarUI(currentUser);
+      if (currentUser && typeof pendingActionAfterAuth === "function") {
+        const action = pendingActionAfterAuth;
+        pendingActionAfterAuth = null;
+        action();
+      }
+    });
+  </script>
+
+  <div class="relative w-full max-w-sm mx-auto mt-6">
+  <form onsubmit="handleSearch(event)" class="join w-full flex justify-center">
+    <input
+      id="stockSearch"
+      type="text"
+      placeholder="พิมพ์ Ticker หรือชื่อบริษัท..."
+      autocomplete="off"
+      class="input input-bordered input-sm join-item w-full"
+    />
+    <button type="submit" onclick="search_info()" class="btn btn-primary btn-sm join-item">
+      ค้นหา
+    </button>
+  </form>
+  <script>
+    function search_info(){
+      const show = document.getElementById("s_content");
+      show.classList.remove("hidden");
+    }
+  </script>
+  
+  <div
+    id="searchResults"
+    class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-box shadow-lg max-h-64 overflow-y-auto z-20"></div>
+  </div>
+
+<script>
+  let companies = [];
+  let selectedCompany = null;
+
+  const inputEl = document.getElementById("stockSearch");
+  const resultsEl = document.getElementById("searchResults");
+
+  fetch("/vi_web_serv/sec_companies.json")
+    .then((res) => res.json())
+    .then((data) => {
+      companies = data;
+    })
+    .catch((err) => {
+      console.error("Failed to load sec_companies.json:", err);
+    });
+
+  function rankCompanies(query) {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+
+    return companies
+      .map((c) => {
+        const t = c.ticker.toLowerCase();
+        const n = c.name.toLowerCase();
+        let score = 0;
+
+        if (t === q) score = 100;
+        else if (t.startsWith(q)) score = 80;
+        else if (n.startsWith(q)) score = 60;
+        else if (t.includes(q) || n.includes(q)) score = 40;
+
+        return { ...c, score };
+      })
+      .filter((c) => c.score > 0)
+      .sort((a, b) => b.score - a.score || a.ticker.localeCompare(b.ticker))
+      .slice(0, 15);
+  }
+
+  function hideResults() {
+    resultsEl.classList.add("hidden");
+  }
+
+  function showResults() {
+    resultsEl.classList.remove("hidden");
+  }
+
+  inputEl.addEventListener("input", () => {
+    selectedCompany = null; // ล้างตัวที่เลือกไว้ก่อนหน้า ถ้าผู้ใช้แก้คำค้นหา
+    const matches = rankCompanies(inputEl.value);
+
+    if (matches.length === 0) {
+      resultsEl.innerHTML = "";
+      hideResults();
+      return;
+    }
+
+    resultsEl.innerHTML = matches
+      .map(
+        (c) => `
+        <button
+          type="button"
+          data-cik="${c.cik}"
+          data-ticker="${c.ticker}"
+          data-name="${c.name.replace(/"/g, "&quot;")}"
+          class="w-full px-3 py-2 text-left hover:bg-gray-100 border-b border-gray-100 last:border-b-0 flex items-center justify-between gap-2"
+        >
+          <span class="truncate text-sm">
+            <strong class="font-semibold">${c.ticker}</strong> — ${c.name}
+          </span>
+          <span class="text-xs text-gray-400 shrink-0">CIK ${c.cik}</span>
+        </button>
+      `
+      )
+      .join("");
+
+    showResults();
+  });
+
+  resultsEl.addEventListener("click", (e) => {
+    const item = e.target.closest("[data-cik]");
+    if (!item) return;
+
+    selectedCompany = {
+      ticker: item.dataset.ticker,
+      cik: item.dataset.cik,
+      name: item.dataset.name,
+    };
+
+    inputEl.value = `${selectedCompany.ticker} — ${selectedCompany.name}`;
+    hideResults();
+
+    console.log("Selected company:", selectedCompany);
+  });
+
+  function handleSearch(event) {
+    event.preventDefault();
+    hideResults();
+
+    // กรณีผู้ใช้กดเลือกจากลิสต์ไว้แล้ว
+    if (selectedCompany) {
+      console.log("Search by selected company:", selectedCompany);
+      return;
+    }
+
+    // กรณีผู้ใช้พิมพ์ Ticker เองแล้วกด Enter หรือปุ่มค้นหาโดยไม่คลิกลิสต์
+    const typed = inputEl.value.trim().toLowerCase();
+    const exactMatch = companies.find(
+      (c) => c.ticker.toLowerCase() === typed
+    );
+
+    if (exactMatch) {
+      selectedCompany = exactMatch;
+      console.log("Search by exact ticker:", exactMatch);
+    } else {
+      console.log("No exact ticker match for:", inputEl.value.trim());
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#stockSearch") && !e.target.closest("#searchResults")) {
+      hideResults();
+    }
+  });
+</script>
+<!-- 1. ส่วนแสดงผล (ซ่อนไว้ก่อนด้วย hidden) -->
+<p id="luvText" class=" mt-3 text-lg font-bold">luv</p>
+
+<!-- 2. ปุ่มกด -->
+<button type="button" onclick="showLuv()" class="btn btn-primary btn-sm">
+  กดสิ
+</button>
+
+<script>
+  // 3. ฟังก์ชันที่ทำงานตอนกดปุ่ม
+  function showLuv() {
+    const textEl = document.getElementById("luvText");
+    textEl.classList.remove("hidden"); // ถอดคลาส hidden เพื่อให้แสดงคำว่า luv
+  }
+</script>
+
+   <main id="s_content"class="hidden max-w-4xl mx-auto p-3 sm:p-6 space-y-5">
+    
+  
+
+
+    <!-- ส่วนที่ 1: ตารางงบการเงิน (เลื่อนแนวนอนได้โดยคอลัมน์ชื่อไม่เลื่อนตาม) -->
+    <section class="bg-base-100 border border-base-300 rounded-xl p-3 sm:p-5 space-y-2">
+      <div class="flex justify-between items-center">
+        <h2 class="font-bold text-sm sm:text-base">งบการเงินรายไตรมาส (แตะชื่อรายการเพื่อใส่สูตร)</h2>
+        <span class="text-[11px] text-base-content/60">เลื่อนซ้าย-ขวาได้ ↔</span>
+      </div>
+
+      <!-- overflow-x-auto ทำให้เลื่อนแนวนอนได้เฉพาะตาราง ไม่ดันทั้งหน้าจอมือถือ -->
+      <div class="overflow-x-auto border border-base-200 rounded-lg">
+        <!-- table-xs = ขนาดตัวอักษรพอดีมือถือ / table-pin-cols = ตรึงคอลัมน์ <th> ให้อยู่กับที่ -->
+        <table class="table table-xs table-pin-cols w-full">
+          <thead>
+            <tr class="bg-base-200/70 text-base-content/80">
+              <th class="bg-base-200 min-w-[150px] sm:min-w-[220px]">รายการ (Line Item)</th>
+              <td class="text-center">งวด</td>
+              <td class="text-right font-mono">Q1 '26</td>
+              <td class="text-right font-mono">Q2 '26</td>
+              <td class="text-right font-mono">Q3 '26</td>
+              <td class="text-right font-mono">Q4 '26</td>
+              <td class="text-right font-mono font-bold">TTM</td>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-base-200">
+            <!-- ใช้ <th> ในคอลัมน์แรก เพื่อให้ table-pin-cols ล็อกคอลัมน์นี้ไว้ตอนเลื่อน -->
+            <tr onclick="addVar('Revenue_3M')" class="hover:bg-primary/10 cursor-pointer">
+              <th class="bg-base-100 font-medium text-primary whitespace-nowrap">
+                + รายได้รวม (Sales)
+              </th>
+              <td class="text-center"><span class="badge badge-ghost badge-xs">3M</span></td>
+              <td class="text-right font-mono tabular-nums">90,753</td>
+              <td class="text-right font-mono tabular-nums">85,777</td>
+              <td class="text-right font-mono tabular-nums">94,930</td>
+              <td class="text-right font-mono tabular-nums">124,300</td>
+              <td class="text-right font-mono tabular-nums font-semibold">395,760</td>
+            </tr>
+
+            <tr onclick="addVar('OperatingProfit_3M')" class="hover:bg-primary/10 cursor-pointer">
+              <th class="bg-base-100 font-medium text-primary whitespace-nowrap">
+                + กำไรจากการดำเนินงาน
+              </th>
+              <td class="text-center"><span class="badge badge-ghost badge-xs">3M</span></td>
+              <td class="text-right font-mono tabular-nums">27,900</td>
+              <td class="text-right font-mono tabular-nums">25,352</td>
+              <td class="text-right font-mono tabular-nums">29,591</td>
+              <td class="text-right font-mono tabular-nums">42,832</td>
+              <td class="text-right font-mono tabular-nums font-semibold">125,675</td>
+            </tr>
+
+            <tr onclick="addVar('NetIncome_3M')" class="hover:bg-primary/10 cursor-pointer">
+              <th class="bg-base-100 font-medium text-primary whitespace-nowrap">
+                + กำไรสุทธิ (Net Profit)
+              </th>
+              <td class="text-center"><span class="badge badge-ghost badge-xs">3M</span></td>
+              <td class="text-right font-mono tabular-nums">23,636</td>
+              <td class="text-right font-mono tabular-nums">21,448</td>
+              <td class="text-right font-mono tabular-nums">14,736</td>
+              <td class="text-right font-mono tabular-nums">36,330</td>
+              <td class="text-right font-mono tabular-nums font-semibold">96,150</td>
+            </tr>
+
+            <tr onclick="addVar('OperatingCashFlow_YTD')" class="hover:bg-primary/10 cursor-pointer">
+              <th class="bg-base-100 font-medium text-primary whitespace-nowrap">
+                + กระแสเงินสดดำเนินงาน
+              </th>
+              <td class="text-center"><span class="badge badge-warning badge-outline badge-xs">YTD</span></td>
+              <td class="text-right font-mono tabular-nums">39,895</td>
+              <td class="text-right font-mono tabular-nums">62,585</td>
+              <td class="text-right font-mono tabular-nums">91,443</td>
+              <td class="text-right font-mono tabular-nums">118,254</td>
+              <td class="text-right font-mono tabular-nums font-semibold">118,254</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ส่วนที่ 2: กล่องสร้างสูตร + คู่มือวิธีเขียนสูตรด้านล่าง (สไตล์ Screener.in) -->
+    <section class="bg-base-100 border border-base-300 rounded-xl p-3 sm:p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <h2 class="font-bold text-sm sm:text-base">สร้างสูตรคำนวณ & แจ้งเตือนงบออก</h2>
+        <button onclick="document.getElementById('queryBox').value=''" class="btn btn-ghost btn-xs text-error">ล้าง</button>
+      </div>
+
+      <textarea
+        id="queryBox"
+        rows="3"
+        class="textarea textarea-bordered w-full font-mono text-xs sm:text-sm bg-base-200/30"
+        placeholder="แตะชื่อรายการในตารางด้านบน หรือพิมพ์สูตร เช่น (OperatingProfit_3M / Revenue_3M) * 100 > 25"
+      ></textarea>
+
+      <!-- ปุ่มเครื่องหมายกดง่ายบนมือถือ -->
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div class="join">
+          <button onclick="addVar(' + ')" class="btn btn-xs join-item font-mono">+</button>
+          <button onclick="addVar(' - ')" class="btn btn-xs join-item font-mono">-</button>
+          <button onclick="addVar(' * ')" class="btn btn-xs join-item font-mono">*</button>
+          <button onclick="addVar(' / ')" class="btn btn-xs join-item font-mono">/</button>
+          <button onclick="addVar('(')" class="btn btn-xs join-item font-mono">(</button>
+          <button onclick="addVar(')')" class="btn btn-xs join-item font-mono">)</button>
+          <button onclick="addVar(' > ')" class="btn btn-xs join-item font-mono">&gt;</button>
+          <button onclick="addVar(' AND ')" class="btn btn-xs join-item font-mono">AND</button>
+        </div>
+
+        <button class="btn btn-primary btn-xs sm:btn-sm">บันทึกสูตร & ตั้งแจ้งเตือน</button>
+      </div>
+
+      <!-- ส่วนอธิบายวิธีการสร้างสูตรด้านล่างแบบ Screener.in -->
+      <div class="pt-3 border-t border-base-200 text-xs space-y-2 text-base-content/80">
+        <p class="font-semibold text-base-content">ตัวอย่างการเขียนสูตร (คลิกเพื่อลองใส่ในช่อง):</p>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            onclick="document.getElementById('queryBox').value='(NetIncome_3M / Revenue_3M) * 100 > 15'"
+            class="badge badge-outline hover:badge-primary cursor-pointer py-2.5 font-mono text-[11px]"
+          >
+            Net Margin &gt; 15%
+          </button>
+          <button
+            onclick="document.getElementById('queryBox').value='(OperatingProfit_3M / Revenue_3M) * 100 > 25 AND NetIncome_3M > 10000'"
+            class="badge badge-outline hover:badge-primary cursor-pointer py-2.5 font-mono text-[11px]"
+          >
+            OPM &gt; 25% และกำไรสุทธิ &gt; 10,000
+          </button>
+        </div>
+        <p class="text-[11px] text-base-content/60">
+          * ระบบจะตรวจสอบตัวแปรทุกตัวเมื่อยื่นงบ 10-Q/10-K ใหม่ หากรายการใดไม่มีในงบ ระบบจะแจ้งเตือนตามจริงโดยไม่แทนค่าเป็น 0
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    function addVar(text) {
+      const box = document.getElementById('queryBox');
+      const start = box.selectionStart;
+      const end = box.selectionEnd;
+      box.value = box.value.slice(0, start) + text + box.value.slice(end);
+      box.focus();
+      box.selectionStart = box.selectionEnd = start + text.length;
+    }
+    if (typeof addVar === 'function') {
+      async function sendToPython() {
+            const user_formula_1 = document.getElementById('queryBox').value;
+            
+        
+        if (!user_formula_1) {
+            alert("please input your formula  first");
+            return;
+        }
+        resultBox.innerHTML = '<span class="text-emerald-400">getting data</span>';
+        try {
+            const response = await fetch('http://127.0.0.1:8000/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type' : 'application/json'
+                },
+                body: JSON.stringify({ message: user_formula_1})
+            });
+            const data = await response.json();
+            
+
+        }catch (error) {
+            console.error(error);
+        }
+        }    
+    }
+  </script>
+
+</body>
+</html>
